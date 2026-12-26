@@ -37,8 +37,12 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           mkdir -p desktop-app
-          python3 -m pip install --quiet pillow
-          python3 -c "from PIL import Image; Image.open('public/brand/usoo.png').convert('RGBA').resize((512, 512), Image.LANCZOS).save('desktop-app/icon.png')"
+          if [ "${{ matrix.platform }}" = "mac" ]; then
+            sips -z 512 512 public/brand/usoo.png --out desktop-app/icon.png
+          else
+            python -m pip install --quiet pillow
+            python -c "from PIL import Image; Image.open('public/brand/usoo.png').convert('RGBA').resize((512, 512), Image.LANCZOS).save('desktop-app/icon.png')"
+          fi
           cat > desktop-app/main.js <<'EOF'
           const { app, BrowserWindow, desktopCapturer, session, shell } = require("electron");
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ImagePlus } from "lucide-react";
 import { coreError, useCoreEvents } from "../lib/core";
 import { avatarThumbnail } from "../lib/profile";
 import { db, type HomeData } from "../lib/data";
@@ -477,13 +478,17 @@ function EntryEditor({ kind, user, space, partner }: Member & { kind: Kind }) {
           />
         </label>
         {kind === "memory" && (
-          <label>
-            Photo (optional)
+          <label className="usoo-photo-drop compact">
+            <span className="sr-only">Photo (optional)</span>
             <input
               name="photo"
               type="file"
+              className="sr-only"
               accept="image/png,image/jpeg,image/webp"
             />
+            <span className="usoo-photo-pill">
+              <ImagePlus size={15} /> Choose a memory photo
+            </span>
           </label>
         )}
         {(kind === "jar" || kind === "letter") && (

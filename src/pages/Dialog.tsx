@@ -6,6 +6,8 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   X,
   ArrowRight,
+  Camera,
+  ImagePlus,
   Link2,
   Heart,
   Clapperboard,
@@ -15,6 +17,7 @@ import {
   CalendarHeart,
   Copy,
   Check,
+  Sparkles,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { usePanel, type Panel } from "../lib/ui";
@@ -95,6 +98,7 @@ export default function Dialog({
     [birthday, setBirthday] = useState(data.profile?.birthday || ""),
     [avatar, setAvatar] = useState<string | null>(data.profile?.avatar || null),
     [agreed, setAgreed] = useState(true),
+    [photoDrag, setPhotoDrag] = useState(false),
     [code, setCode] = useState(invitationCode),
     [note, setNote] = useState(""),
     [err, setErr] = useState(""),
@@ -185,30 +189,72 @@ export default function Dialog({
           onChange={(e) => setBirthday(e.target.value)}
         />
       </label>
-      <label>
-        Profile photo (private, optional)
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
+      <div className="usoo-photo-field">
+        <span className="usoo-field-title">
+          Profile photo (private, optional)
+        </span>
+        <motion.label
+          className={`usoo-photo-drop${photoDrag ? " dragging" : ""}${avatar ? " has-photo" : ""}`}
+          whileHover={reduce ? undefined : { y: -2 }}
+          whileTap={reduce ? undefined : { scale: 0.99 }}
+          transition={{ duration: 0.16 }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setPhotoDrag(true);
+          }}
+          onDragLeave={() => setPhotoDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setPhotoDrag(false);
+            const file = e.dataTransfer.files?.[0];
             if (file)
               void run(async () => setAvatar(await avatarThumbnail(file)));
           }}
-        />
-      </label>
-      {avatar && (
-        <div className="actions">
-          <img width="48" height="48" src={avatar} alt="Your profile photo" />
-          <button
-            type="button"
-            className="plain"
-            onClick={() => setAvatar(null)}
-          >
-            Remove photo
-          </button>
-        </div>
-      )}
+        >
+          <span className="sr-only">Profile photo (private, optional)</span>
+          <input
+            type="file"
+            className="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file)
+                void run(async () => setAvatar(await avatarThumbnail(file)));
+            }}
+          />
+          <span className="usoo-avatar-ring">
+            {avatar ? (
+              <img src={avatar} alt="Your profile photo" />
+            ) : (
+              <Camera size={22} />
+            )}
+            <span className="usoo-avatar-badge" aria-hidden="true">
+              <Sparkles size={11} />
+            </span>
+          </span>
+          <span className="usoo-photo-copy">
+            <strong>
+              {avatar ? "Tap or drop to change photo" : "Add a profile photo"}
+            </strong>
+            <small>JPG, PNG or WebP · Stays private to you</small>
+          </span>
+          <span className="usoo-photo-pill">
+            <ImagePlus size={14} />
+            {avatar ? "Replace" : "Browse"}
+          </span>
+        </motion.label>
+        {avatar && (
+          <div className="usoo-photo-actions">
+            <button
+              type="button"
+              className="plain"
+              onClick={() => setAvatar(null)}
+            >
+              Remove photo
+            </button>
+          </div>
+        )}
+      </div>
       {!data.profile && (
         <>
           <label className="check">

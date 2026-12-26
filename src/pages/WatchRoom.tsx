@@ -125,7 +125,7 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
   const youtubeId = mode?.kind === "youtube" ? mode.id : "";
   const platform = mode?.kind === "platform" ? mode : null;
   const source =
-    localMode && state?.media === `local:${localName}`
+    localMode && local
       ? local
       : mode?.kind === "direct"
         ? mode.url

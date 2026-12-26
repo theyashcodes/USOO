@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MonitorPlay, Pause, Play, Square } from "lucide-react";
+import { Film, MonitorPlay, Pause, Play, Square } from "lucide-react";
 import { coreError, useCoreEvents } from "../lib/core";
 import {
   captureBrowserTab,
@@ -17,6 +17,8 @@ interface Connection {
   role: "host" | "viewer";
   abort: AbortController;
   capture?: MediaStream;
+  localUrl?: string;
+  localVideo?: HTMLVideoElement;
   peer?: RTCPeerConnection;
   answering?: boolean;
   timer?: number;
@@ -34,6 +36,13 @@ function release(session: Connection) {
   window.clearTimeout(session.disconnectTimer);
   session.peer?.close();
   session.capture?.getTracks().forEach((track) => track.stop());
+  if (session.localVideo) {
+    session.localVideo.pause();
+    session.localVideo.src = "";
+  }
+  if (session.localUrl) {
+    URL.revokeObjectURL(session.localUrl);
+  }
 }
 
 export default function TabSharePanel({
@@ -63,6 +72,9 @@ export default function TabSharePanel({
   const [needsPlay, setNeedsPlay] = useState(false);
   const [playError, setPlayError] = useState("");
   const [showPreview, setShowPreview] = useState(false);
+  const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
+  const localFileRef = useRef<HTMLInputElement>(null);
+  const localInputId = useId();
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pauseMessage, setPauseMessage] = useState("");
   const [pauseError, setPauseError] = useState("");
@@ -157,6 +169,7 @@ export default function TabSharePanel({
       release(session);
       setRemote(null);
       setShowPreview(false);
+      setLocalVideoUrl(null);
       setPauseMessage("");
       setPauseError("");
       setStatus(message);
@@ -376,6 +389,79 @@ export default function TabSharePanel({
     }
   }
 
+  async function beginLocalVideo(file: File) {
+    if (busyRef.current || active.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    let session: Connection | undefined;
+    const localUrl = URL.createObjectURL(file);
+    try {
+      if (typeof RTCPeerConnection !== "function")
+        throw Error("This browser does not support WebRTC.");
+      const videoEl = document.createElement("video");
+      videoEl.src = localUrl;
+      videoEl.playsInline = true;
+      videoEl.preload = "auto";
+      await new Promise<void>((resolve, reject) => {
+        videoEl.onloadedmetadata = () => resolve();
+        videoEl.onerror = () =>
+          reject(Error("This video format could not load in your browser."));
+      });
+      await videoEl.play().catch(() => {});
+      const captureFn =
+        (
+          videoEl as HTMLVideoElement & {
+            captureStream?: () => MediaStream;
+            mozCaptureStream?: () => MediaStream;
+          }
+        ).captureStream ??
+        (
+          videoEl as HTMLVideoElement & {
+            mozCaptureStream?: () => MediaStream;
+          }
+        ).mozCaptureStream;
+      if (!captureFn) throw Error("Local video streaming is unavailable here.");
+      const capture = captureFn.call(videoEl);
+      if (!attached.current) {
+        capture.getTracks().forEach((track) => track.stop());
+        URL.revokeObjectURL(localUrl);
+        return;
+      }
+      session = {
+        id: crypto.randomUUID(),
+        role: "host",
+        abort: new AbortController(),
+        capture,
+        localUrl,
+        localVideo: videoEl,
+      };
+      active.current = session;
+      setLocalVideoUrl(localUrl);
+      await changeTabShare(space, user, session.id, "invite");
+      if (!attached.current || active.current !== session) {
+        await changeTabShare(space, user, session.id, "end");
+        return;
+      }
+      setStatus(`Waiting for ${partner} to accept…`);
+      await refresh();
+    } catch (error) {
+      if (session && active.current === session) {
+        active.current = null;
+        release(session);
+      } else {
+        URL.revokeObjectURL(localUrl);
+      }
+      setLocalVideoUrl(null);
+      if (attached.current) setError(coreError(error));
+    } finally {
+      busyRef.current = false;
+      if (localFileRef.current) localFileRef.current.value = "";
+      if (attached.current) setBusy(false);
+    }
+  }
+
   async function respond(action: Extract<TabAction, "accept" | "decline">) {
     if (!share || busyRef.current || active.current) return;
     busyRef.current = true;
@@ -429,16 +515,35 @@ export default function TabSharePanel({
     }
   }
 
+  const isAppleMobile =
+    typeof navigator !== "undefined" &&
+    /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isSafari =
+    typeof navigator !== "undefined" &&
+    /Safari/i.test(navigator.userAgent) &&
+    !/Chrome|CriOS|FxiOS|Edg|OPR|Android/i.test(navigator.userAgent);
+  const hasCaptureStream =
+    typeof HTMLVideoElement !== "undefined" &&
+    (typeof (HTMLVideoElement.prototype as { captureStream?: unknown })
+      .captureStream === "function" ||
+      typeof (HTMLVideoElement.prototype as { mozCaptureStream?: unknown })
+        .mozCaptureStream === "function");
   const canHostTabShare =
     typeof navigator !== "undefined" &&
     typeof navigator.mediaDevices?.getDisplayMedia === "function" &&
     !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const canStreamLocalVideo = !isAppleMobile && !isSafari && hasCaptureStream;
   const incoming =
     share?.status === "pending" &&
     share.host !== user &&
     Date.parse(share.expires_at) > Date.now();
   const isWatch = location.pathname === "/watch";
-  if (!incoming && !activeRole && (!isWatch || !canHostTabShare)) return null;
+  if (
+    !incoming &&
+    !activeRole &&
+    (!isWatch || (!canHostTabShare && !canStreamLocalVideo))
+  )
+    return null;
   return (
     <section className="watch-invite tab-share-panel" aria-label="Tab sharing">
       <MonitorPlay size={21} />
@@ -504,20 +609,49 @@ export default function TabSharePanel({
           isWatch && (
             <>
               <p>
-                Choose a browser tab you have permission to share, then select
-                Share tab audio in the browser picker.
+                {canHostTabShare
+                  ? "Share a browser tab with audio, or stream a local video directly from Chrome."
+                  : "Stream a local video directly from this device to your partner."}
               </p>
-              <button
-                className="dark"
-                disabled={
-                  busy ||
-                  query.isPending ||
-                  Boolean(share && share.status !== "declined")
-                }
-                onClick={() => void begin()}
-              >
-                Share tab + audio
-              </button>
+              <div className="actions">
+                {canHostTabShare && (
+                  <button
+                    className="dark"
+                    disabled={
+                      busy ||
+                      query.isPending ||
+                      Boolean(share && share.status !== "declined")
+                    }
+                    onClick={() => void begin()}
+                  >
+                    Share tab + audio
+                  </button>
+                )}
+                {canStreamLocalVideo && (
+                  <label className="watch-file-picker inline">
+                    <span className="sr-only">Stream local video</span>
+                    <input
+                      id={localInputId}
+                      ref={localFileRef}
+                      type="file"
+                      accept="video/*"
+                      className="sr-only"
+                      disabled={
+                        busy ||
+                        query.isPending ||
+                        Boolean(share && share.status !== "declined")
+                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void beginLocalVideo(file);
+                      }}
+                    />
+                    <span className="secondary">
+                      <Film size={15} /> Stream local video
+                    </span>
+                  </label>
+                )}
+              </div>
               {share?.status === "accepted" && (
                 <p>A tab share is active in another app tab.</p>
               )}
@@ -548,15 +682,30 @@ export default function TabSharePanel({
             )}
           </div>
         )}
-        {activeRole === "host" && showPreview && (
+        {activeRole === "host" && (showPreview || localVideoUrl) && (
           <video
             className="tab-share-video"
-            aria-label="Muted preview of the shared tab"
+            aria-label={
+              localVideoUrl
+                ? "Streaming local video"
+                : "Muted preview of the shared tab"
+            }
             autoPlay
-            muted
+            muted={!localVideoUrl}
+            controls={Boolean(localVideoUrl)}
             playsInline
             ref={(element) => {
-              if (element && element.srcObject !== active.current?.capture)
+              if (!element) return;
+              if (localVideoUrl && active.current?.localVideo) {
+                const srcEl = active.current.localVideo;
+                if (element.srcObject !== active.current.capture) {
+                  element.srcObject = active.current.capture ?? null;
+                }
+                element.onpause = () => srcEl.pause();
+                element.onplay = () => void srcEl.play();
+                return;
+              }
+              if (element.srcObject !== active.current?.capture)
                 element.srcObject = active.current?.capture ?? null;
             }}
           />

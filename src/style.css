@@ -3660,3 +3660,37 @@ textarea {
   gap: 10px;
   margin-bottom: 12px;
 }
+
+.oauth-card {
+  display: grid;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.oauth-card p {
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+.google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #39323c;
+  border: 1px solid #ded5ce;
+  font-family: var(--heading);
+  font-weight: 750;
+  font-size: 15px;
+  box-shadow: 0 4px 12px #39323c0d;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.google-btn:hover {
+  background: #fcfaf7;
+  box-shadow: 0 6px 16px #39323c14;
+}

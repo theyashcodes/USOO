@@ -56,3 +56,8 @@
 - Added a token-driven theme engine with 6 themes (Cotton Candy, Cloud Nine, Little Garden, Peach Picnic, Midnight Stars, Lavender Dreams), live preview drawer, personal/shared theme scope, and admin-managed `chat_themes` catalog.
 - Added Web Crypto ECDH P-256 + HKDF-SHA-256 + AES-256-GCM client-side encryption, safety-code verification, disappearing messages, focus-loss privacy masking, and Privacy Center controls (`009_chat_upgrade.sql`).
 - Added **Delete for me** (`010_delete_for_me.sql`) and **Delete for both** options in the contextual message menu.
+
+## YouTube Together queue & two-way controls
+
+- Kept accepted Watch Together sessions active across video switches (`011_youtube_together_queue.sql`).
+- Added **Open YouTube**, **Paste & Play**, **Add to queue**, **Prev** / **Next** queue controls, auto-advance on video end, and two-way iframe Play/Pause sync.

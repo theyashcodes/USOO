@@ -5,10 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Clapperboard,
+  ClipboardPaste,
   ExternalLink,
+  ListPlus,
   Maximize,
   Pause,
   Play,
+  SkipBack,
+  SkipForward,
   Timer,
   X,
 } from "lucide-react";
@@ -276,13 +280,42 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
       throw error;
     }
   }
-  function openLink(input: string) {
+  function openLink(input: string, autoPlayIfAccepted = false) {
     const media = watchSource(input);
     return publish(
       media.url,
       media.kind === "youtube" ? media.start : 0,
-      false,
+      Boolean(
+        autoPlayIfAccepted &&
+          accepted &&
+          youtubeId &&
+          media.kind === "youtube" &&
+          !shareActive,
+      ),
     );
+  }
+  const youtubeQueue = useMemo(
+    () =>
+      (list.data ?? []).filter(
+        (item) => getSource(item.media)?.kind === "youtube",
+      ),
+    [list.data],
+  );
+  const currentQueueIndex = useMemo(() => {
+    if (!mode || mode.kind !== "youtube") return -1;
+    return youtubeQueue.findIndex(
+      (item) => getSource(item.media)?.url === mode.url,
+    );
+  }, [youtubeQueue, mode]);
+  async function stepQueue(delta: -1 | 1) {
+    if (!youtubeQueue.length) return;
+    const nextIdx =
+      currentQueueIndex >= 0
+        ? (currentQueueIndex + delta + youtubeQueue.length) %
+          youtubeQueue.length
+        : 0;
+    const target = youtubeQueue[nextIdx];
+    if (target) await openLink(target.media, true);
   }
   function currentTime() {
     return youtubeId
@@ -317,6 +350,26 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
                 ? "Play together"
                 : "Invite partner to watch"}
           </button>
+          {youtubeId && youtubeQueue.length > 0 && (
+            <>
+              <button
+                className="secondary"
+                disabled={busy || pending}
+                aria-label="Previous video"
+                onClick={() => void run(() => stepQueue(-1))}
+              >
+                <SkipBack size={15} /> Prev
+              </button>
+              <button
+                className="secondary"
+                disabled={busy || pending}
+                aria-label="Next video"
+                onClick={() => void run(() => stepQueue(1))}
+              >
+                Next <SkipForward size={15} />
+              </button>
+            </>
+          )}
           <button
             className="secondary"
             disabled={busy || pending}
@@ -445,7 +498,40 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
             className="core-card youtube-room"
             aria-label="YouTube Together"
           >
-            <h2>YouTube Together</h2>
+            <div className="youtube-room-head">
+              <h2>YouTube Together</h2>
+              <div className="actions">
+                <a
+                  className="secondary"
+                  href="https://www.youtube.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open YouTube <ExternalLink size={14} />
+                </a>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || !state}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!navigator.clipboard?.readText)
+                        throw Error(
+                          "Paste the YouTube link into the box below.",
+                        );
+                      const clip = (await navigator.clipboard.readText()).trim();
+                      const media = watchSource(clip);
+                      if (media.kind !== "youtube")
+                        throw Error("Copy a YouTube video link first.");
+                      setYoutubeUrl(media.url);
+                      await openLink(media.url, true);
+                    })
+                  }
+                >
+                  <ClipboardPaste size={14} /> Paste &amp; Play
+                </button>
+              </div>
+            </div>
             <form
               className="watch-form"
               onSubmit={(e) => {
@@ -454,7 +540,7 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
                   const media = watchSource(youtubeUrl);
                   if (media.kind !== "youtube")
                     throw Error("Paste a YouTube video link.");
-                  await openLink(media.url);
+                  await openLink(media.url, true);
                 });
               }}
             >
@@ -470,6 +556,27 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
               </label>
               <button className="dark" disabled={busy || !state}>
                 Load YouTube video
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || !state || !youtubeUrl.trim()}
+                onClick={() =>
+                  void run(async () => {
+                    const media = watchSource(youtubeUrl);
+                    if (media.kind !== "youtube")
+                      throw Error("Paste a YouTube video link.");
+                    await saveWatchItem(
+                      space,
+                      title.trim() || `YouTube · ${media.id}`,
+                      media.url,
+                    );
+                    setYoutubeUrl("");
+                    await client.invalidateQueries({ queryKey: listKey });
+                  })
+                }
+              >
+                <ListPlus size={15} /> Add to queue
               </button>
             </form>
             {mode?.kind === "youtube" ? (
@@ -487,6 +594,10 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
                     onBlocked={() => setNeedsGesture(true)}
                     onError={() => setYoutubeError(true)}
                     onState={(code) => {
+                      if (code === 0 && accepted && youtubeQueue.length > 1) {
+                        void run(() => stepQueue(1));
+                        return;
+                      }
                       if (code === 2) {
                         if (syncingPause.current) {
                           syncingPause.current = false;
@@ -508,6 +619,12 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
                       ) {
                         syncingPause.current = true;
                         youtube.current?.pauseVideo();
+                        return;
+                      }
+                      if (state && accepted && !state.playing && !busy) {
+                        void run(() =>
+                          publish(state.media, currentTime(), true),
+                        );
                         return;
                       }
                       if (state && !accepted) {
@@ -765,9 +882,9 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
               <button
                 className="secondary"
                 disabled={busy || !state || shareActive}
-                onClick={() => void run(() => openLink(item.media))}
+                onClick={() => void run(() => openLink(item.media, true))}
               >
-                Open
+                {accepted ? "Play now" : "Open"}
               </button>
               <button
                 className="plain"

@@ -718,11 +718,21 @@ export async function changeRoom(
   if (playing && localTabShareIsActive(space))
     throw Error("Stop tab sharing before starting room playback.");
   const same = current.media === media;
-  if (playing && (!same || current.invite_status !== "accepted"))
+  const keepAccepted =
+    media.startsWith("https://www.youtube.com/watch?") &&
+    current.media.startsWith("https://www.youtube.com/watch?") &&
+    current.invite_status === "accepted";
+  if (
+    playing &&
+    !keepAccepted &&
+    (!same || current.invite_status !== "accepted")
+  )
     throw Error("Your partner needs to accept the watch invite first.");
   if (same && invitePending(current))
     throw Error("Waiting for your partner to respond.");
-  const keepInvite = same && current.invite_status !== "pending";
+  const keepInvite =
+    media !== "" &&
+    (keepAccepted || (same && current.invite_status !== "pending"));
   data.room = {
     workspace_id: space,
     invited_by: keepInvite ? current.invited_by : null,

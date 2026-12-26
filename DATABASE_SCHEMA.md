@@ -50,3 +50,5 @@ Migration 008 adds `photos`, `mood`, and `category` columns to `relationship_ent
 Migration 009 extends `messages` with `reply_to`, `edited_at`, `expires_at`, `disappear_seconds`, `read_at`, `reactions`, `attachment`, `pinned`, and `encrypted`, and adds `chat_themes`, `conversation_settings`, `user_chat_preferences`, and `conversation_keys` with workspace RLS and server RPCs (`send_rich_message`, `edit_core_message`, `toggle_message_reaction`, `pin_core_message`, `mark_messages_read`, `purge_expired_messages`).
 
 Migration 010 adds `message_deletions` for per-user "Delete for me" hiding with owner-only RLS, alongside sender-only "Delete for both".
+
+Migration 011 updates `set_watch_state` so an accepted Watch Together session stays accepted when switching to the next queued or loaded video.

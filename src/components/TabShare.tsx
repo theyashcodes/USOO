@@ -240,9 +240,14 @@ export default function TabSharePanel({
         if (peer.connectionState === "connected") {
           window.clearTimeout(session.timer);
           window.clearTimeout(session.disconnectTimer);
+          if (session.localVideo) {
+            void session.localVideo.play().catch(() => {});
+          }
           setStatus(
             session.role === "host"
-              ? "Sharing tab and audio"
+              ? session.localVideo
+                ? "Streaming local video"
+                : "Sharing tab and audio"
               : "Shared tab connected",
           );
         } else if (peer.connectionState === "failed") {
@@ -409,7 +414,7 @@ export default function TabSharePanel({
         videoEl.onerror = () =>
           reject(Error("This video format could not load in your browser."));
       });
-      await videoEl.play().catch(() => {});
+      videoEl.pause();
       const captureFn =
         (
           videoEl as HTMLVideoElement & {
@@ -690,9 +695,9 @@ export default function TabSharePanel({
                 ? "Streaming local video"
                 : "Muted preview of the shared tab"
             }
-            autoPlay
+            autoPlay={!localVideoUrl}
             muted={!localVideoUrl}
-            controls={Boolean(localVideoUrl)}
+            controls={Boolean(localVideoUrl && share?.status === "accepted")}
             playsInline
             ref={(element) => {
               if (!element) return;
@@ -702,7 +707,14 @@ export default function TabSharePanel({
                   element.srcObject = active.current.capture ?? null;
                 }
                 element.onpause = () => srcEl.pause();
-                element.onplay = () => void srcEl.play();
+                element.onplay = () => {
+                  if (share?.status !== "accepted") {
+                    element.pause();
+                    srcEl.pause();
+                    return;
+                  }
+                  void srcEl.play();
+                };
                 return;
               }
               if (element.srcObject !== active.current?.capture)

@@ -1,7 +1,7 @@
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const base = process.env.TEST_URL || "http://127.0.0.1:5173";
 let browser;
@@ -183,11 +183,37 @@ test("Paired tabs exchange alerts, consent to watch and synchronize playback", a
     });
     const file = new URL("./fixtures/sync.mp4", import.meta.url);
     const filePath = decodeURIComponent(file.pathname);
-    await a.getByLabel("Matching local video").setInputFiles(filePath);
-    await expect(
-      b.getByText("Select the same local video file on this device."),
-    ).toBeVisible();
-    await b.getByLabel("Matching local video").setInputFiles(filePath);
+    const mp4 = readFileSync(filePath);
+    await context.route("https://example.test/sync.mp4", (route) => {
+      const range = route.request().headers().range;
+      if (range) {
+        const [startStr, endStr] = range.replace(/bytes=/, "").split("-");
+        const start = Number(startStr) || 0;
+        const end = endStr ? Number(endStr) : mp4.length - 1;
+        return route.fulfill({
+          status: 206,
+          headers: {
+            "Content-Type": "video/mp4",
+            "Accept-Ranges": "bytes",
+            "Content-Range": `bytes ${start}-${end}/${mp4.length}`,
+          },
+          body: mp4.subarray(start, end + 1),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "video/mp4",
+          "Accept-Ranges": "bytes",
+          "Content-Length": String(mp4.length),
+        },
+        body: mp4,
+      });
+    });
+    await a
+      .getByLabel("Video URL", { exact: true })
+      .fill("https://example.test/sync.mp4");
+    await a.getByRole("button", { name: "Open in room" }).click();
     await expect(a.getByRole("status")).toContainText("Ready");
     await expect(b.getByRole("status")).toContainText("Ready");
     await a.getByRole("button", { name: "Invite partner to watch" }).click();

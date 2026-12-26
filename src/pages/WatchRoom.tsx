@@ -7,7 +7,6 @@ import {
   Clapperboard,
   ClipboardPaste,
   ExternalLink,
-  Film,
   ListPlus,
   Maximize,
   Pause,
@@ -74,9 +73,7 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [retryYoutube, setRetryYoutube] = useState(0);
   const [url, setUrl] = useState(""),
-    [title, setTitle] = useState(""),
-    [local, setLocal] = useState(""),
-    [localName, setLocalName] = useState("");
+    [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [status, setStatus] = useState(""),
@@ -120,16 +117,10 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
   const [manualTime, setManualTime] = useState("");
   const [syncNote, setSyncNote] = useState("");
 
-  const localMode = state?.media.startsWith("local:");
-  const mode = state?.media && !localMode ? getSource(state.media) : null;
+  const mode = state?.media ? getSource(state.media) : null;
   const youtubeId = mode?.kind === "youtube" ? mode.id : "";
   const platform = mode?.kind === "platform" ? mode : null;
-  const source =
-    localMode && local
-      ? local
-      : mode?.kind === "direct"
-        ? mode.url
-        : "";
+  const source = mode?.kind === "direct" ? mode.url : "";
   const offset = clock.data ?? 0;
   const remaining =
     state?.playing && platform
@@ -218,12 +209,6 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
     const timer = window.setInterval(() => sync(!needsGesture), 2500);
     return () => clearInterval(timer);
   }, [state?.playing, source, youtubeId, needsGesture, sync, shareActive]);
-  useEffect(
-    () => () => {
-      if (local) URL.revokeObjectURL(local);
-    },
-    [local],
-  );
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -795,11 +780,7 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
                 ) : (
                   <div className="core-empty">
                     <Clapperboard />
-                    <p>
-                      {localMode
-                        ? "Select the same local video file on this device."
-                        : "Choose a video to start your watch room."}
-                    </p>
+                    <p>Choose a video to start your watch room.</p>
                   </div>
                 )}
               </div>
@@ -816,36 +797,6 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
             {!youtubeId && source && playbackControls}
             {!youtubeId && playbackFeedback}
             {source && status && <small role="status">{status}</small>}
-            <div className="watch-local-wrap">
-              <span className="watch-local-heading">Matching local video</span>
-              <label className="watch-file-picker">
-                <span className="sr-only">Matching local video</span>
-                <input
-                  type="file"
-                  accept="video/*"
-                  className="sr-only"
-                  disabled={busy || !state}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file || !state) return;
-                    void run(async () => {
-                      setLocal(URL.createObjectURL(file));
-                      setLocalName(file.name);
-                      if (state.media !== `local:${file.name}`)
-                        await publish(`local:${file.name}`, 0, false);
-                    });
-                  }}
-                />
-                <span className="watch-file-btn">
-                  <Film size={16} />
-                  <span>
-                    {localName
-                      ? localName
-                      : "Select a matching video file from this device"}
-                  </span>
-                </span>
-              </label>
-            </div>
             {error && (
               <p role="alert" className="error">
                 {error}

@@ -33,9 +33,12 @@ jobs:
 
       - name: Prepare Electron wrapper
         shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           mkdir -p desktop-app
-          cp public/brand/icon.png desktop-app/icon.png
+          python3 -m pip install --quiet pillow
+          python3 -c "from PIL import Image; Image.open('public/brand/usoo.png').convert('RGBA').resize((512, 512), Image.LANCZOS).save('desktop-app/icon.png')"
           cat > desktop-app/main.js <<'EOF'
           const { app, BrowserWindow, desktopCapturer, session, shell } = require("electron");
 
@@ -108,11 +111,11 @@ jobs:
           EOF
 
           cd desktop-app
-          npm install --no-save electron@35 electron-builder@26
+          npm install --save-dev electron@35 electron-builder@26
           if [ "${{ matrix.platform }}" = "mac" ]; then
-            npx electron-builder --mac dmg --publish never
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --publish never
           else
-            npx electron-builder --win nsis --publish never
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win nsis --publish never
           fi
 
       - name: Upload desktop installer

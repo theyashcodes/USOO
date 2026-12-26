@@ -3694,3 +3694,39 @@ textarea {
   background: #fcfaf7;
   box-shadow: 0 6px 16px #39323c14;
 }
+
+.watch-local-wrap {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.watch-local-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.watch-file-picker {
+  display: block;
+  cursor: pointer;
+}
+
+.watch-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 13px;
+  border: 1.5px dashed #d8c8be;
+  background: #fffaf4;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.watch-file-picker:hover .watch-file-btn {
+  border-color: #b78d9d;
+  background: #fdf4f7;
+}

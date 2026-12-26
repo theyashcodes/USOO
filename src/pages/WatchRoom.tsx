@@ -7,6 +7,7 @@ import {
   Clapperboard,
   ClipboardPaste,
   ExternalLink,
+  Film,
   ListPlus,
   Maximize,
   Pause,
@@ -815,24 +816,36 @@ export default function WatchRoom({ space, user, partner }: CoupleProps) {
             {!youtubeId && source && playbackControls}
             {!youtubeId && playbackFeedback}
             {source && status && <small role="status">{status}</small>}
-            <label>
-              Matching local video
-              <input
-                type="file"
-                accept="video/*"
-                disabled={busy || !state}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file || !state) return;
-                  void run(async () => {
-                    setLocal(URL.createObjectURL(file));
-                    setLocalName(file.name);
-                    if (state.media !== `local:${file.name}`)
-                      await publish(`local:${file.name}`, 0, false);
-                  });
-                }}
-              />
-            </label>
+            <div className="watch-local-wrap">
+              <span className="watch-local-heading">Matching local video</span>
+              <label className="watch-file-picker">
+                <span className="sr-only">Matching local video</span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
+                  disabled={busy || !state}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !state) return;
+                    void run(async () => {
+                      setLocal(URL.createObjectURL(file));
+                      setLocalName(file.name);
+                      if (state.media !== `local:${file.name}`)
+                        await publish(`local:${file.name}`, 0, false);
+                    });
+                  }}
+                />
+                <span className="watch-file-btn">
+                  <Film size={16} />
+                  <span>
+                    {localName
+                      ? localName
+                      : "Select a matching video file from this device"}
+                  </span>
+                </span>
+              </label>
+            </div>
             {error && (
               <p role="alert" className="error">
                 {error}

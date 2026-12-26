@@ -3879,3 +3879,46 @@ textarea {
     transform: none;
   }
 }
+
+.install-app-wrap {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.install-app-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #f5e6ec;
+  color: #583e58;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.install-app-btn:hover {
+  background: #eed6e0;
+}
+
+.install-guide {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff8f1;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+  display: grid;
+  gap: 6px;
+}
+
+.install-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

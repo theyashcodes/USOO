@@ -1,0 +1,23 @@
+{
+  "name": "USOO",
+  "short_name": "USOO",
+  "description": "Together feels better. A private space for two.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFCF7",
+  "theme_color": "#FFFCF7",
+  "icons": [
+    {
+      "src": "/brand/icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/usoo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

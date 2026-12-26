@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { Meadow, GardenArt } from "./components/Art";
+import InstallApp from "./components/InstallApp";
 import {
   db,
   getData,
@@ -248,6 +249,7 @@ export default function App() {
           </>
         )}
         <div className="rail-bottom">
+          <InstallApp />
           <button
             onClick={() => {
               setMenu(false);
